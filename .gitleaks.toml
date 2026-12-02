@@ -3,5 +3,10 @@
 useDefault = true
 
 [allowlist]
-description = "Azurite emulator account key: a public, documented development value that grants no access to Azure"
-regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']
+description = "Known non-secret test values"
+regexes = [
+  # Azurite emulator account key: public, documented, grants no access to Azure
+  '''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''',
+  # Password of throwaway users that tests, the demo and the load test register themselves
+  '''StrongPass123''',
+]
