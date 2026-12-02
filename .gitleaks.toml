@@ -1,0 +1,7 @@
+# Secret scanning (CI step 6). Default rules plus one allowlisted value.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Azurite emulator account key: a public, documented development value that grants no access to Azure"
+regexes = ['''Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==''']

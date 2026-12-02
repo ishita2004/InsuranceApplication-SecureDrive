@@ -6,14 +6,13 @@ parsing are exercised on the wire without Azure credentials.
 """
 
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from pydantic import BaseModel
 
 import insurance_shared.ai as ai
 from insurance_shared.config import ConfigurationError
+from insurance_shared.testing import FakeLLMServer
 
 FOUNDRY_VARS = ("ANTHROPIC_FOUNDRY_RESOURCE", "ANTHROPIC_FOUNDRY_BASE_URL", "ANTHROPIC_FOUNDRY_API_KEY",
                 "AI_PRICING_MODEL", "ANTHROPIC_API_KEY")
@@ -30,42 +29,9 @@ def clean_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-class FakeFoundry:
-    def __init__(self, status: int = 200, stop_reason: str = "end_turn") -> None:
-        self.requests: list[dict] = []
-        self.status, self.stop_reason = status, stop_reason
-        fake = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["content-length"])))
-                fake.requests.append({"path": self.path, "headers": dict(self.headers), "body": body})
-                if fake.status != 200:
-                    payload = {"type": "error", "error": {"type": "authentication_error", "message": "bad key"}}
-                else:
-                    payload = {
-                        "id": "msg_1", "type": "message", "role": "assistant", "model": body["model"],
-                        "content": [{"type": "text", "text": json.dumps({"label": "COLLISION", "score": 7})}],
-                        "stop_reason": fake.stop_reason, "stop_sequence": None,
-                        "usage": {"input_tokens": 1000, "output_tokens": 100},
-                    }
-                data = json.dumps(payload).encode()
-                self.send_response(fake.status)
-                self.send_header("content-type", "application/json")
-                self.send_header("content-length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            def log_message(self, *args):
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_port}/anthropic/"
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-
-    def close(self) -> None:
-        self.server.shutdown()
-        self.server.server_close()
+def FakeFoundry(status: int = 200, stop_reason: str = "end_turn") -> FakeLLMServer:
+    return FakeLLMServer("anthropic", {"label": "COLLISION", "score": 7}, status=status,
+                         refusal=stop_reason == "refusal")
 
 
 @pytest.fixture
@@ -184,37 +150,10 @@ def test_agents_fall_back_to_rules_when_foundry_fails(monkeypatch):
 
 # ---- Azure OpenAI (GPT deployments in Foundry) -------------------------------------------------------------------
 
-class FakeAzureOpenAI(FakeFoundry):
-    """Answers chat.completions in the Azure OpenAI wire format."""
-
-    def __init__(self, status: int = 200, refusal: str | None = None, finish_reason: str = "stop") -> None:
-        self.refusal, self.finish_reason = refusal, finish_reason
-        super().__init__(status=status)
-        fake = self
-
-        class Handler(self.server.RequestHandlerClass):
-            def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["content-length"])))
-                fake.requests.append({"path": self.path, "headers": dict(self.headers), "body": body})
-                if fake.status != 200:
-                    payload = {"error": {"code": "401", "message": "Access denied"}}
-                else:
-                    payload = {
-                        "id": "chatcmpl-1", "object": "chat.completion", "created": 1, "model": "gpt-5-nano",
-                        "choices": [{"index": 0, "finish_reason": fake.finish_reason, "message": {
-                            "role": "assistant", "refusal": fake.refusal,
-                            "content": None if fake.refusal else json.dumps({"label": "THEFT", "score": 9})}}],
-                        "usage": {"prompt_tokens": 2000, "completion_tokens": 500, "total_tokens": 2500},
-                    }
-                data = json.dumps(payload).encode()
-                self.send_response(fake.status)
-                self.send_header("content-type", "application/json")
-                self.send_header("content-length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-        self.server.RequestHandlerClass = Handler
-        self.url = f"http://127.0.0.1:{self.server.server_port}/"
+def FakeAzureOpenAI(status: int = 200, refusal: str | None = None,
+                    finish_reason: str = "stop") -> FakeLLMServer:
+    return FakeLLMServer("azure_openai", {"label": "THEFT", "score": 9}, status=status, refusal=bool(refusal),
+                         truncated=finish_reason == "length")
 
 
 def _azure_env(monkeypatch, server, key="aoai-key"):

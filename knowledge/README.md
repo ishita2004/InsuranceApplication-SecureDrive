@@ -22,15 +22,15 @@ Text…
 Ingest (operator-run, idempotent):
 
 ```bash
-python -m claim_service.rag.ingest knowledge/ --database-url sqlite:///./data/local/knowledge.db
+python scripts/ingest_knowledge.py knowledge/
 ```
 
 From Azure Blob Storage (private container `knowledge`, settings `AZURE_STORAGE_CONNECTION_STRING` or
 `AZURE_STORAGE_ACCOUNT_URL`, `KNOWLEDGE_CONTAINER`):
 
 ```bash
-python -m claim_service.rag.ingest --publish knowledge/   # upload approved files only
-python -m claim_service.rag.ingest --from-blob --database-url sqlite:///./data/local/knowledge.db
+python scripts/ingest_knowledge.py --publish knowledge/   # upload approved files only
+python scripts/ingest_knowledge.py --from-blob
 ```
 
 `scripts/run_local.py` runs the same ingestion on start-up: from this folder, or from the container when

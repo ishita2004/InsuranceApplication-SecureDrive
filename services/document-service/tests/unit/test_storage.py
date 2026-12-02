@@ -1,52 +1,19 @@
 """TS-DOC-011 — storage backends: key validation, local disk and Azure Blob (BR-DOC-005, BR-DOC-012)."""
 
 import pytest
-from azure.core.exceptions import ResourceExistsError, ResourceNotFoundError, ServiceRequestError
+from azure.core.exceptions import ServiceRequestError
 
 from document_service.config import Settings
 from document_service.storage import AzureBlobStorage, LocalStorage, build_storage, validate_key
 from insurance_shared.config import ConfigurationError
 from insurance_shared.errors import DomainError, NotFoundError, UpstreamServiceError
+from insurance_shared.testing import FakeBlobContainer
 
 KEY = "0b7e6a2c-claim/4f1d9c3e-doc.pdf"
 
 
-class FakeDownload:
-    def __init__(self, data: bytes) -> None:
-        self.data = data
-
-    def readall(self) -> bytes:
-        return self.data
-
-
-class FakeContainer:
-    """Duck-types the azure.storage.blob.ContainerClient methods the backend uses."""
-
-    container_name = "claim-documents"
-
-    def __init__(self, fail: Exception | None = None) -> None:
-        self.blobs: dict[str, tuple[bytes, object]] = {}
-        self.fail = fail
-        self.created = 0
-
-    def create_container(self) -> None:
-        self.created += 1
-        if self.created > 1:
-            raise ResourceExistsError("exists")
-
-    def upload_blob(self, name, data, overwrite, content_settings):
-        if self.fail:
-            raise self.fail
-        if name in self.blobs and not overwrite:
-            raise ResourceExistsError("blob exists")
-        self.blobs[name] = (data, content_settings)
-
-    def download_blob(self, name):
-        if self.fail:
-            raise self.fail
-        if name not in self.blobs:
-            raise ResourceNotFoundError("missing")
-        return FakeDownload(self.blobs[name][0])
+def FakeContainer(fail: Exception | None = None) -> FakeBlobContainer:
+    return FakeBlobContainer("claim-documents", fail=fail)
 
 
 @pytest.mark.parametrize("key", [
@@ -121,9 +88,7 @@ def test_settings_validation():
 
 def test_build_storage_selects_backend(tmp_path):
     assert isinstance(build_storage(Settings(storage_root=str(tmp_path))), LocalStorage)
-    azurite = ("DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey="
-               "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-               "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;")
+    azurite = "UseDevelopmentStorage=true"
     storage = build_storage(Settings(storage_backend="azure_blob", azure_storage_connection_string=azurite,
                                      azure_storage_container="docs"))
     assert isinstance(storage, AzureBlobStorage) and storage.container.container_name == "docs"

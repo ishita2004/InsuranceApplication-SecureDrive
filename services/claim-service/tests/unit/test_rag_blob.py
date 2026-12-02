@@ -1,7 +1,6 @@
 """TS-CLM-017 — copilot knowledge from Azure Blob Storage (BR-CLM-019)."""
 
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -11,28 +10,14 @@ from claim_service.rag.ingest import approved_files, ingest_blob, local_files, m
 from claim_service.rag.store import KnowledgeIndex
 from insurance_shared.config import ConfigurationError
 from insurance_shared.db import Database
+from insurance_shared.testing import FakeBlobContainer
 
 REPO = Path(__file__).resolve().parents[4]
-AZURITE = ("DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey="
-           "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-           "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;")
+AZURITE = "UseDevelopmentStorage=true"
 
 
-class FakeContainer:
-    container_name = "knowledge"
-
-    def __init__(self) -> None:
-        self.blobs: dict[str, tuple[bytes, str]] = {}
-
-    def list_blobs(self):
-        return [SimpleNamespace(name=n, size=len(d)) for n, (d, _) in self.blobs.items()]
-
-    def download_blob(self, name):
-        return SimpleNamespace(readall=lambda: self.blobs[name][0])
-
-    def upload_blob(self, name, data, overwrite, content_settings):
-        assert overwrite is True
-        self.blobs[name] = (data, content_settings.content_type)
+def FakeContainer() -> FakeBlobContainer:
+    return FakeBlobContainer("knowledge")
 
 
 @pytest.fixture
@@ -48,7 +33,7 @@ def test_publish_only_approved_documents_then_ingest_from_blob(index):
     approved, rejected = approved_files(local_files(REPO / "knowledge"))
     source.publish(approved, {".md", ".txt"})
     assert "README.md" not in container.blobs and ("README.md", "missing front matter") in rejected
-    assert container.blobs["fir-requirements.md"][1] == "text/markdown; charset=utf-8"
+    assert container.blobs["fir-requirements.md"][1].content_type == "text/markdown; charset=utf-8"
 
     report = ingest_blob(source, index, HashingEmbedder())
     assert len(report.outcomes) == len(approved) >= 6 and report.skipped == []
