@@ -1,0 +1,12 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.8,<3
+sqlalchemy>=2.0,<3
+pyjwt>=2.9,<3
+pika>=1.3,<2
+httpx>=0.27,<1
+python-multipart>=0.0.9
+anthropic>=2.0,<3   # only used when AI_PROVIDER=anthropic or foundry
+openai>=3.60,<4   # only used when AI_PROVIDER=azure_openai (GPT deployments in Foundry)
+azure-storage-blob>=12.25,<13   # STORAGE_BACKEND=azure_blob
+azure-identity>=1.21,<2   # Entra ID / Managed Identity for Blob Storage and Foundry

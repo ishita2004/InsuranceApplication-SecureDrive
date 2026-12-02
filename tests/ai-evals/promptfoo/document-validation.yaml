@@ -1,0 +1,24 @@
+# Promptfoo eval for the Document Validation Agent.
+#   npx promptfoo@latest eval -c tests/ai-evals/promptfoo/document-validation.yaml
+description: Document Validation Agent
+prompts:
+  - "{{doc_type}}"
+providers:
+  - id: file://provider.py
+    label: document-validation-agent
+    config:
+      agent: document_validation
+defaultTest:
+  assert:
+    - type: is-json
+    - type: latency
+      threshold: 30000
+    - type: cost
+      threshold: 0.05
+    - type: javascript   # hallucination check: only catalogue issue codes
+      value: >-
+        JSON.parse(output).issues.every(i => ['FILE_TOO_SMALL','TYPE_NOT_ALLOWED_FOR_DOC','DOC_TYPE_MISMATCH',
+        'DOCUMENT_EXPIRED','TEXT_NOT_EXTRACTABLE','FIR_NUMBER_MISMATCH','REGISTRATION_NUMBER_MISSING',
+        'ESTIMATE_TOTAL_MISSING','ESTIMATE_AMOUNT_MISMATCH','DUPLICATE_ACROSS_CLAIMS','SUSPICIOUS_CONTENT',
+        'UNCLASSIFIED_DOCUMENT'].includes(i))
+tests: file://generated/document-validation.tests.json

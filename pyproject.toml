@@ -1,0 +1,40 @@
+[project]
+name = "insurance-platform"
+version = "1.0.0"
+description = "Motor Insurance Claims Management Platform"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["data", "storage", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = [
+    "B008",    # FastAPI Depends() in defaults is idiomatic
+    "RUF001",  # ₹ is intentional
+    "RUF002",
+    "RUF003",
+    "UP046",   # keep TypeVar-style generics for readability
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S108", "S311"]
+"tests/**" = ["S101", "S105", "S106", "S108", "S311"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "insurance_shared", "customer_service", "policy_service", "claim_service",
+    "document_service", "fraud_service", "notification_service", "frontend_app",
+]
+
+[tool.coverage.run]
+source = ["shared/insurance_shared", "services"]
+omit = ["*/tests/*"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "services/customer-service/tests", "services/policy-service/tests",
+                "services/claim-service/tests", "services/document-service/tests",
+                "services/fraud-service/tests", "services/notification-service/tests"]

@@ -1,0 +1,18 @@
+{
+  "customer.registered": {"version": 1, "producer": "customer-service",
+    "required_payload": ["customer_id", "email", "full_name"]},
+  "policy.purchased": {"version": 1, "producer": "policy-service",
+    "required_payload": ["policy_id", "policy_number", "customer_id", "coverage_type", "premium", "sum_insured", "start_date", "end_date"]},
+  "policy.cancelled": {"version": 1, "producer": "policy-service",
+    "required_payload": ["policy_id", "policy_number", "customer_id", "reason"]},
+  "policy.renewed": {"version": 1, "producer": "policy-service",
+    "required_payload": ["policy_id", "policy_number", "customer_id", "end_date", "premium"]},
+  "claim.submitted": {"version": 1, "producer": "claim-service",
+    "required_payload": ["claim_id", "claim_number", "customer_id", "policy_id", "claimed_amount", "sum_insured", "policy_start_date", "incident_date", "reported_at", "description", "category", "severity", "fir_number", "prior_claims_count", "fraud_review_required"]},
+  "claim.status_changed": {"version": 1, "producer": "claim-service",
+    "required_payload": ["claim_id", "claim_number", "customer_id", "from_status", "to_status", "reason"]},
+  "document.uploaded": {"version": 1, "producer": "document-service",
+    "required_payload": ["document_id", "claim_id", "customer_id", "doc_type", "validation_status", "issues"]},
+  "fraud.assessed": {"version": 1, "producer": "fraud-service",
+    "required_payload": ["assessment_id", "claim_id", "customer_id", "score", "risk_level", "signals"]}
+}

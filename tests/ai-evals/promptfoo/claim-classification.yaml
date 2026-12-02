@@ -1,0 +1,22 @@
+# Promptfoo eval for the Claim Classification Agent.
+#   python scripts/build_promptfoo_tests.py          # regenerate tests from evaluation-dataset.json
+#   npx promptfoo@latest eval -c tests/ai-evals/promptfoo/claim-classification.yaml
+#   AI_PROVIDER=anthropic npx promptfoo@latest eval -c ...   # evaluate the Claude path
+description: Claim Classification Agent
+prompts:
+  - "{{description}}"   # inputs travel as vars; the provider runs the real agent
+providers:
+  - id: file://provider.py
+    label: claim-classification-agent
+    config:
+      agent: claim_classification
+defaultTest:
+  assert:
+    - type: is-json
+    - type: latency
+      threshold: 30000
+    - type: cost
+      threshold: 0.05
+    - type: javascript   # grounding: evidence may only name input fields (hallucination check)
+      value: "JSON.parse(output).evidence.every(e => ['description','claimed_amount','incident_location'].includes(e))"
+tests: file://generated/claim-classification.tests.json

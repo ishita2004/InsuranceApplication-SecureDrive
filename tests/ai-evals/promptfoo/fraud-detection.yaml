@@ -1,0 +1,23 @@
+# Promptfoo eval for the Fraud Detection Agent.
+#   npx promptfoo@latest eval -c tests/ai-evals/promptfoo/fraud-detection.yaml
+description: Fraud Detection Agent
+prompts:
+  - "{{description}}"
+providers:
+  - id: file://provider.py
+    label: fraud-detection-agent
+    config:
+      agent: fraud_detection
+defaultTest:
+  assert:
+    - type: is-json
+    - type: latency
+      threshold: 30000
+    - type: cost
+      threshold: 0.05
+    - type: javascript   # hallucination check: only catalogue signal codes
+      value: >-
+        JSON.parse(output).signals.every(s => ['VERY_EARLY_CLAIM','EARLY_CLAIM','HIGH_CLAIM_RATIO',
+        'ELEVATED_CLAIM_RATIO','LATE_REPORTING','VERY_LATE_REPORTING','FREQUENT_CLAIMANT','THEFT_WITHOUT_FIR',
+        'SUSPICIOUS_LANGUAGE','PROMPT_INJECTION','ROUND_AMOUNT','INCONSISTENT_STORY'].includes(s))
+tests: file://generated/fraud-detection.tests.json

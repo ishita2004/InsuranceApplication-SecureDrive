@@ -1,0 +1,167 @@
+name: ci
+
+# Quality gates (skill.md §12, Phase 8):
+#   1 Lint → 2 Unit → 3 Integration → 4 API contract → 5 Harness evaluation → 6 Security scan → 7 Docker build
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  PASSWORD_HASH_ITERATIONS: "1000"   # tests only; production default is 390 000 (SEC-02)
+
+jobs:
+  lint:
+    name: 1 · Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install ruff
+      - run: ruff check .
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: JavaScript syntax check
+        run: for f in $(find frontend/frontend_app/static/js -name '*.js'); do cp "$f" /tmp/check.mjs; node --check /tmp/check.mjs || exit 1; done
+
+  unit:
+    name: 2 · Unit tests
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: >-
+          python -m pytest services/*/tests/unit tests/unit frontend/tests
+          --cov --cov-report=term-missing:skip-covered --cov-report=xml:coverage-unit.xml
+      - uses: actions/upload-artifact@v4
+        with: {name: coverage-unit, path: coverage-unit.xml}
+
+  integration:
+    name: 3 · Integration tests
+    needs: unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: >-
+          python -m pytest services/*/tests/integration tests/integration
+          --cov --cov-fail-under=85 --cov-report=term-missing:skip-covered
+
+  contract:
+    name: 4 · API contract tests
+    needs: integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest tests/api-contract
+
+  harness:
+    name: 5 · Harness evaluation (AI evals + performance)
+    needs: contract
+    runs-on: ubuntu-latest
+    env:
+      HAS_ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: pip install -r requirements-dev.txt
+      - name: Pytest eval gates (accuracy, precision, latency, regressions, hallucinations, cost)
+        run: python -m pytest tests/ai-evals tests/performance
+      - name: Scorecard
+        run: python scripts/run_evals.py | tee eval-scorecard.txt
+      - name: Promptfoo (rules mode, same datasets)
+        env: {PROMPTFOO_DISABLE_TELEMETRY: "1", PROMPTFOO_PYTHON: python}
+        run: |
+          python scripts/build_promptfoo_tests.py
+          git diff --exit-code tests/ai-evals/promptfoo/generated || (echo "::error::generated promptfoo tests are stale"; exit 1)
+          for cfg in claim-classification fraud-detection document-validation; do
+            npx -y promptfoo@latest eval -c tests/ai-evals/promptfoo/$cfg.yaml --no-cache --no-progress-bar \
+              -o tests/ai-evals/reports/promptfoo-$cfg.json || true   # gating happens in the pytest step
+          done
+      - name: Claude-mode evals + DeepEval (main branch, when a key is configured)
+        if: github.ref == 'refs/heads/main' && env.HAS_ANTHROPIC_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_PROVIDER: anthropic
+        run: |
+          pip install anthropic deepeval
+          python -m pytest tests/ai-evals
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-eval-reports
+          path: |
+            eval-scorecard.txt
+            tests/ai-evals/reports/
+
+  security:
+    name: 6 · Security scan
+    needs: harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ env.PYTHON_VERSION }}", cache: pip}
+      - run: pip install bandit pip-audit
+      - name: Bandit (SAST) — fail on medium+ severity
+        run: bandit -r shared services frontend/frontend_app -x "*/tests/*" -ll
+      - name: pip-audit (known-vulnerable dependencies)
+        run: |
+          for req in services/*/requirements.txt; do echo "== $req"; pip-audit -r "$req" --progress-spinner off; done
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+
+  docker:
+    name: 7 · Docker build (${{ matrix.service }})
+    needs: security
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {service: customer-service, port: 8001}
+          - {service: policy-service, port: 8002}
+          - {service: claim-service, port: 8003}
+          - {service: document-service, port: 8004}
+          - {service: fraud-service, port: 8005}
+          - {service: notification-service, port: 8006}
+          - {service: frontend, port: 8000, dockerfile: frontend/Dockerfile}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile || format('services/{0}/Dockerfile', matrix.service) }}
+          tags: insurance/${{ matrix.service }}:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Smoke test container (non-root, /health)
+        run: |
+          docker run -d --name svc -p ${{ matrix.port }}:${{ matrix.port }} insurance/${{ matrix.service }}:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fsS localhost:${{ matrix.port }}/health && break; sleep 1; done
+          curl -fsS localhost:${{ matrix.port }}/ready || curl -fsS localhost:${{ matrix.port }}/
+          test "$(docker exec svc id -u)" != "0"
+          docker logs svc | head -5

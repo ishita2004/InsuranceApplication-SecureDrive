@@ -1,0 +1,41 @@
+{
+  "customer-service": [
+    {"method": "POST", "path": "/api/v1/auth/register", "status": 201, "auth": false, "response_fields": ["id", "email", "full_name", "phone", "date_of_birth", "address", "role", "is_active", "created_at", "updated_at"]},
+    {"method": "POST", "path": "/api/v1/auth/login", "status": 200, "auth": false, "response_fields": ["access_token", "token_type", "expires_in", "role"]},
+    {"method": "GET", "path": "/api/v1/customers/me", "status": 200, "auth": true, "response_fields": ["id", "email", "role"]},
+    {"method": "PUT", "path": "/api/v1/customers/me", "status": 200, "auth": true, "response_fields": ["id", "phone"]},
+    {"method": "GET", "path": "/api/v1/customers/{customer_id}", "status": 200, "auth": true, "response_fields": ["id", "email"]},
+    {"method": "POST", "path": "/api/v1/admin/staff", "status": 201, "auth": true, "response_fields": ["id", "role"]}
+  ],
+  "policy-service": [
+    {"method": "POST", "path": "/api/v1/policies/quote", "status": 200, "auth": true, "response_fields": ["premium", "sum_insured", "breakdown"]},
+    {"method": "POST", "path": "/api/v1/policies", "status": 201, "auth": true, "response_fields": ["id", "policy_number", "customer_id", "vehicle", "coverage_type", "sum_insured", "premium", "start_date", "end_date", "status", "renewal_count", "cancellation_reason", "cancelled_at", "created_at", "updated_at"]},
+    {"method": "GET", "path": "/api/v1/policies", "status": 200, "auth": true, "response_fields": ["id", "status"]},
+    {"method": "GET", "path": "/api/v1/policies/{policy_id}", "status": 200, "auth": true, "response_fields": ["id", "status", "sum_insured", "start_date", "end_date", "customer_id", "policy_number"]},
+    {"method": "POST", "path": "/api/v1/policies/{policy_id}/cancel", "status": 200, "auth": true, "response_fields": ["status", "cancellation_reason"]},
+    {"method": "POST", "path": "/api/v1/policies/{policy_id}/renew", "status": 200, "auth": true, "response_fields": ["status", "end_date", "renewal_count"]}
+  ],
+  "claim-service": [
+    {"method": "POST", "path": "/api/v1/claims", "status": 201, "auth": true, "response_fields": ["id", "claim_number", "customer_id", "policy_id", "policy_number", "incident_date", "incident_location", "description", "claimed_amount", "fir_number", "status", "classification", "fraud", "has_fir_document", "created_at", "updated_at"]},
+    {"method": "GET", "path": "/api/v1/claims", "status": 200, "auth": true, "response_fields": ["id", "status"]},
+    {"method": "GET", "path": "/api/v1/claims/{claim_id}", "status": 200, "auth": true, "response_fields": ["id", "customer_id", "status", "fir_number", "claimed_amount"]},
+    {"method": "GET", "path": "/api/v1/claims/{claim_id}/history", "status": 200, "auth": true, "response_fields": ["from_status", "to_status", "actor_id", "actor_role", "reason", "created_at"]},
+    {"method": "POST", "path": "/api/v1/claims/{claim_id}/transition", "status": 200, "auth": true, "response_fields": ["id", "status"]},
+    {"method": "POST", "path": "/api/v1/assistant/ask", "status": 200, "auth": true, "response_fields": ["answer", "supported", "citations", "source"]}
+  ],
+  "document-service": [
+    {"method": "POST", "path": "/api/v1/claims/{claim_id}/documents", "status": 201, "auth": true, "response_fields": ["id", "claim_id", "customer_id", "doc_type", "filename", "content_type", "size_bytes", "sha256", "validation", "created_at"]},
+    {"method": "GET", "path": "/api/v1/claims/{claim_id}/documents", "status": 200, "auth": true, "response_fields": ["id", "validation"]},
+    {"method": "GET", "path": "/api/v1/documents/{document_id}", "status": 200, "auth": true, "response_fields": ["id", "validation"]},
+    {"method": "GET", "path": "/api/v1/documents/{document_id}/content", "status": 200, "auth": true, "response_fields": []}
+  ],
+  "fraud-service": [
+    {"method": "POST", "path": "/api/v1/fraud/analyze", "status": 201, "auth": true, "response_fields": ["id", "claim_id", "score", "risk_level", "signals", "narrative", "source", "trigger", "created_at"]},
+    {"method": "GET", "path": "/api/v1/fraud/assessments/{claim_id}", "status": 200, "auth": true, "response_fields": ["score", "risk_level", "signals"]},
+    {"method": "GET", "path": "/api/v1/fraud/assessments/{claim_id}/history", "status": 200, "auth": true, "response_fields": ["score", "trigger"]}
+  ],
+  "notification-service": [
+    {"method": "GET", "path": "/api/v1/notifications", "status": 200, "auth": true, "response_fields": ["id", "recipient_id", "channel", "event_type", "subject", "body", "status", "read_at", "created_at"]},
+    {"method": "POST", "path": "/api/v1/notifications/{notification_id}/read", "status": 200, "auth": true, "response_fields": ["id", "read_at"]}
+  ]
+}

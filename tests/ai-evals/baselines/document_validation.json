@@ -1,0 +1,42 @@
+{
+  "agent": "document_validation",
+  "mode": "rules",
+  "updated_at": "2026-12-01",
+  "reason": "Initial v1.0.0 baseline (rules mode)",
+  "passing_case_ids": [
+    "dv-001",
+    "dv-002",
+    "dv-003",
+    "dv-004",
+    "dv-005",
+    "dv-006",
+    "dv-007",
+    "dv-008",
+    "dv-009",
+    "dv-010",
+    "dv-011",
+    "dv-012",
+    "dv-013",
+    "dv-014",
+    "dv-015",
+    "dv-016",
+    "dv-017",
+    "dv-018",
+    "dv-019",
+    "dv-020",
+    "dv-021",
+    "dv-022",
+    "dv-023",
+    "dv-024",
+    "dv-025",
+    "dv-026",
+    "dv-027",
+    "dv-028",
+    "dv-029",
+    "dv-030"
+  ],
+  "metrics": {
+    "accuracy": 1.0,
+    "hallucinations": 0
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "agent": "fraud_detection",
+  "mode": "rules",
+  "updated_at": "2026-12-01",
+  "reason": "Initial v1.0.0 baseline (rules mode)",
+  "passing_case_ids": [
+    "fd-001",
+    "fd-002",
+    "fd-003",
+    "fd-004",
+    "fd-005",
+    "fd-006",
+    "fd-007",
+    "fd-008",
+    "fd-009",
+    "fd-010",
+    "fd-011",
+    "fd-012",
+    "fd-013",
+    "fd-014",
+    "fd-015",
+    "fd-016",
+    "fd-017",
+    "fd-018",
+    "fd-019",
+    "fd-020",
+    "fd-021",
+    "fd-022",
+    "fd-023",
+    "fd-024",
+    "fd-025",
+    "fd-026",
+    "fd-028",
+    "fd-029",
+    "fd-030"
+  ],
+  "metrics": {
+    "accuracy": 0.9666666666666667,
+    "hallucinations": 0
+  }
+}

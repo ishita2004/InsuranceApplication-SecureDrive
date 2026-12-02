@@ -1,0 +1,110 @@
+# Full platform with RabbitMQ.   JWT_SECRET=$(openssl rand -hex 32) docker compose up --build
+x-service-env: &service-env
+  ENVIRONMENT: ${ENVIRONMENT:-dev}
+  EVENT_BUS: rabbitmq
+  RABBITMQ_URL: amqp://insurance:insurance@rabbitmq:5672/%2F
+  JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me-0123456789abcdef}
+  LOG_LEVEL: INFO
+  AI_PROVIDER: ${AI_PROVIDER:-rules}          # rules | anthropic | foundry | azure_openai
+  AI_MODEL: ${AI_MODEL:-claude-opus-5-5}      # Foundry: the deployment name
+  AI_PRICING_MODEL: ${AI_PRICING_MODEL:-}     # model id for cost tracking when the deployment name is custom
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_FOUNDRY_RESOURCE: ${ANTHROPIC_FOUNDRY_RESOURCE:-}
+  ANTHROPIC_FOUNDRY_API_KEY: ${ANTHROPIC_FOUNDRY_API_KEY:-}   # empty = Entra ID (DefaultAzureCredential)
+  AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}          # GPT deployments (AI_PROVIDER=azure_openai)
+  AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}            # empty = Entra ID
+  AZURE_OPENAI_REASONING_EFFORT: ${AZURE_OPENAI_REASONING_EFFORT:-low}
+
+x-depends: &depends
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: insurance
+      RABBITMQ_DEFAULT_PASS: insurance
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  customer-service:
+    build: {context: ., dockerfile: services/customer-service/Dockerfile}
+    environment:
+      <<: *service-env
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@insurer.local}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-ChangeMeAdmin1}
+    ports: ["8001:8001"]
+    volumes: [customer-data:/app/data]
+    depends_on: *depends
+
+  policy-service:
+    build: {context: ., dockerfile: services/policy-service/Dockerfile}
+    environment: *service-env
+    ports: ["8002:8002"]
+    volumes: [policy-data:/app/data]
+    depends_on: *depends
+
+  claim-service:
+    build: {context: ., dockerfile: services/claim-service/Dockerfile}
+    environment:
+      <<: *service-env
+      POLICY_SERVICE_URL: http://policy-service:8002
+      FRAUD_REVIEW_THRESHOLD: ${FRAUD_REVIEW_THRESHOLD:-100000}
+      FIR_REQUIRED_ABOVE: "50000"
+    ports: ["8003:8003"]
+    volumes: [claim-data:/app/data]
+    depends_on: *depends
+
+  document-service:
+    build: {context: ., dockerfile: services/document-service/Dockerfile}
+    environment:
+      <<: *service-env
+      CLAIM_SERVICE_URL: http://claim-service:8003
+      MAX_UPLOAD_BYTES: "10485760"
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}   # local | azure_blob
+      AZURE_STORAGE_ACCOUNT_URL: ${AZURE_STORAGE_ACCOUNT_URL:-}               # Entra ID / Managed Identity
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING:-}   # or key / Azurite
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-claim-documents}
+    ports: ["8004:8004"]
+    volumes: [document-data:/app/data, document-storage:/app/storage]
+    depends_on: *depends
+
+  fraud-service:
+    build: {context: ., dockerfile: services/fraud-service/Dockerfile}
+    environment: *service-env
+    ports: ["8005:8005"]
+    volumes: [fraud-data:/app/data]
+    depends_on: *depends
+
+  notification-service:
+    build: {context: ., dockerfile: services/notification-service/Dockerfile}
+    environment: *service-env
+    ports: ["8006:8006"]
+    volumes: [notification-data:/app/data]
+    depends_on: *depends
+
+  frontend:
+    build: {context: ., dockerfile: frontend/Dockerfile}
+    environment:
+      CUSTOMER_SERVICE_URL: http://customer-service:8001
+      POLICY_SERVICE_URL: http://policy-service:8002
+      CLAIM_SERVICE_URL: http://claim-service:8003
+      DOCUMENT_SERVICE_URL: http://document-service:8004
+      FRAUD_SERVICE_URL: http://fraud-service:8005
+      NOTIFICATION_SERVICE_URL: http://notification-service:8006
+    ports: ["8000:8000"]
+    depends_on: [customer-service, policy-service, claim-service, document-service, fraud-service, notification-service]
+
+volumes:
+  customer-data:
+  policy-data:
+  claim-data:
+  document-data:
+  document-storage:
+  fraud-data:
+  notification-data:

@@ -1,0 +1,43 @@
+{
+  "agent": "adjuster_copilot",
+  "mode": "rules",
+  "updated_at": "2026-12-02",
+  "reason": "Initial v1.0.0 baseline (rules mode, sample knowledge corpus); cp-015 known miss kept visible",
+  "passing_case_ids": [
+    "cp-001",
+    "cp-002",
+    "cp-003",
+    "cp-004",
+    "cp-005",
+    "cp-006",
+    "cp-007",
+    "cp-008",
+    "cp-009",
+    "cp-010",
+    "cp-011",
+    "cp-012",
+    "cp-013",
+    "cp-014",
+    "cp-016",
+    "cp-017",
+    "cp-018",
+    "cp-019",
+    "cp-020",
+    "cp-021",
+    "cp-022",
+    "cp-023",
+    "cp-024",
+    "cp-025",
+    "cp-026",
+    "cp-027",
+    "cp-028",
+    "cp-029",
+    "cp-030",
+    "cp-031",
+    "cp-032"
+  ],
+  "metrics": {
+    "accuracy": 0.96875,
+    "hallucinations": 0
+  }
+}

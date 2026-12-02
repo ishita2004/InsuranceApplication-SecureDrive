@@ -1,0 +1,16 @@
+**/__pycache__
+**/*.pyc
+**/tests
+tests
+.git
+.github
+.pytest_cache
+.ruff_cache
+data
+storage
+*.db
+docs
+context
+.claude
+.env
+.env.*
